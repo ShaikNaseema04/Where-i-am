@@ -103,6 +103,7 @@ export default function App() {
   const [showDbManager, setShowDbManager] = useState(false);
   const [showDetailsCard, setShowDetailsCard] = useState(false);
   const [showHistoryCard, setShowHistoryCard] = useState(false);
+  const [showScrollCue, setShowScrollCue] = useState(false);
   const [totalDbCount, setTotalDbCount] = useState(OFFLINE_LOCATIONS.length);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(() => {
@@ -315,6 +316,26 @@ export default function App() {
       stopSpeaking();
     };
   }, [updateDbCount, stopSpeaking]);
+
+  // --- AUTO-HIDING "SCROLL DOWN" CUE FOR SHORTER MOBILE SCREENS ---
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const updateScrollCue = () => {
+      const hasMoreBelow = document.documentElement.scrollHeight > window.innerHeight + 24;
+      setShowScrollCue(hasMoreBelow && window.scrollY < 40);
+    };
+
+    const rafId = window.requestAnimationFrame(updateScrollCue);
+    window.addEventListener('scroll', updateScrollCue, { passive: true });
+    window.addEventListener('resize', updateScrollCue, { passive: true });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', updateScrollCue);
+      window.removeEventListener('resize', updateScrollCue);
+    };
+  }, [locationResult, history.length, showDetailsCard, showDbManager, showHistoryCard, spokenSentenceBanner]);
 
   // --- MAIN "WHERE I AM" GPS TRIGGER ---
   const handleMainWhereIAmClick = () => {
@@ -916,8 +937,22 @@ Map: https://maps.google.com/?q=${c ? `${c.lat},${c.lng}` : ''}`;
 
   const isActuallyOffline = forceOffline || !isOnline;
 
+  const SCROLL_CUE_LABELS = {
+    te: 'మరిన్ని ఫీచర్లు',
+    hi: 'और विकल्प',
+    ta: 'மேலும் அம்சங்கள்',
+    kn: 'ಇನ್ನಷ್ಟು ಆಯ್ಕೆಗಳು',
+    ml: 'കൂടുതൽ വിവരങ്ങൾ',
+    mr: 'अधिक पर्याय',
+    bn: 'আরও সুবিধা',
+    gu: 'વધુ વિકલ્પો',
+    or: 'ଅଧିକ ବିକଳ୍ପ',
+    en: 'More features'
+  };
+  const scrollCueLabel = SCROLL_CUE_LABELS[(lang || 'en').split('-')[0]] || SCROLL_CUE_LABELS.en;
+
   return (
-    <div className="min-h-[100dvh] bg-[#F2F6F3] text-[#111827] flex flex-col justify-between selection:bg-[#14532D] selection:text-white overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-[#F2F6F3] text-[#111827] flex flex-col justify-between selection:bg-[#14532D] selection:text-white">
 
       {/* ========================================================= */}
       {/* 1. OUTDOOR COMPASS STICKY HEADER (SOFT SAGE & DEEP PINE)  */}
@@ -1027,7 +1062,7 @@ Map: https://maps.google.com/?q=${c ? `${c.lat},${c.lng}` : ''}`;
       {/* ========================================================= */}
       {/* MAIN MOBILE-FIRST CONTAINER                               */}
       {/* ========================================================= */}
-      <main className="w-full max-w-md mx-auto px-3.5 pb-6 pt-2.5 flex-1 space-y-2.5">
+      <main className="w-full max-w-md mx-auto px-3.5 pt-2.5 pb-[calc(6rem+env(safe-area-inset-bottom))] flex-1 space-y-2.5">
 
         {/* ========================================================= */}
         {/* 2. PRIMARY ACTION CONTROLS                                */}
@@ -2308,10 +2343,25 @@ Map: https://maps.google.com/?q=${c ? `${c.lat},${c.lng}` : ''}`;
         </div>
       )}
 
+      {/* Subtle Auto-Hiding Scroll Down Cue for Shorter Screens */}
+      <button
+        type="button"
+        onClick={() => window.scrollBy({ top: 320, behavior: 'smooth' })}
+        aria-hidden={!showScrollCue}
+        tabIndex={showScrollCue ? 0 : -1}
+        className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-[#DCE5DF] text-[#14532D] text-xs font-bold shadow-md transition-all duration-300 active:scale-95 cursor-pointer ${
+          showScrollCue
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 translate-y-2 pointer-events-none'
+        }`}
+      >
+        <span>↓ {scrollCueLabel}</span>
+      </button>
+
       {/* ========================================================= */}
       {/* 8. FOOTER                                                 */}
       {/* ========================================================= */}
-      <footer className="border-t border-[#DCE5DF] bg-white py-2.5 px-4 text-center text-[11px] text-[#5C6B63] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <footer className="border-t border-[#DCE5DF] bg-white py-3 px-4 text-center text-[11px] text-[#5C6B63] pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <div className="max-w-md mx-auto flex flex-col items-center justify-center gap-0.5">
           <p>
             Where I Am • Indian Administrative Location Tracker • Offline PWA
